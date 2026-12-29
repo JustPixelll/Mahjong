@@ -22,6 +22,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  assert(!await p.evaluate(()=>g.players[0].hand.includes(30)));
  await p.reload();await tap('resume');assert.equal(await p.evaluate(()=>g.config.mode),'mcr');
  await tap('pause');await tap('home');await tap('new');await tap('set-mode-0');assert.equal(await p.evaluate(()=>config.minimum),3);
+ const protectedSave=await p.evaluate(()=>localStorage.getItem(GKEY));
+ await tap('deal');await p.locator('#overlay header [data-do=close]').tap();
+ assert.equal(await p.evaluate(()=>modal),'setup');
+ assert.equal(await p.evaluate(()=>localStorage.getItem(GKEY)),protectedSave);
  await tap('deal');await tap('confirmDeal');assert.equal(await p.evaluate(()=>g.config.mode),'classic');await tap('hint');await tap('close');await tap('history');await tap('unseen');
  assert.equal(await p.locator('.stock b').count(),34);await shot('inventory');await tap('close');await tap('close');
  assert.equal(errors.length,0);console.log('Guide, worked score, both modes, saved preferences, resume and special hint checked.');

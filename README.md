@@ -1,12 +1,30 @@
-# Jade Table 1.1
+# Jade Table 1.4
 
-An offline, four-player Chinese Mahjong game for Android 8.0 and newer with a current Android System WebView. Play in landscape against three computer opponents. The game is in English. Version 1.1 installs beside 1.0 and stores its own saved game and preferences. You can keep a 1.0 game in progress.
+Play four-seat Chinese Mahjong in landscape against three computer opponents. Everything runs on your Android device, including scoring, hints, puzzles, records and music. The game is in English and requires Android 8.0 or newer with a current Android System WebView.
+
+![A Competition game with East Wind selected and three unseen copies](docs/screens/table.webp)
+
+[Roadmap and completion checks](ROADMAP.md) · [Interface decisions](docs/INTERFACE.md) · [Install and build](android/README.md)
+
+**Coming from 1.1?** This build installs alongside it. Each version has its own save. Finish an older game in the original app.
 
 ## Start a hand
 
 Choose **New game**. Chinese Competition opens at 8 points. For a first game, try Hong Kong Classic, Easy opponents, 0 minimum fan and One hand. Select **Deal tiles**. Tap a tile to see its name, then tap it again or press **Discard**. The game draws automatically. When another player discards, select a legal call or **Pass**. Tap **Win** as soon as the finish you want is available.
 
-Tap the center counter for play history or a seat to see public tiles. Pause to change play speed, tile labels or sound. Your game saves on the device after every move. Dealing a new game replaces the save.
+Tap the wall counter for **Play history → Unseen copies** or a seat to see public tiles and its playing style. Pause for **Play**, **Tile aids** and **Style**. The app saves each move. Replacing an unfinished regular match asks for confirmation. Practice uses its own save.
+
+## What’s new in this build
+
+The three milestones ship together in 1.4.
+
+| Milestone | What to try |
+|---|---|
+| 1.2 · Learn a hand | Choose **Practice → #19 Seven Pairs → Beginner**. Use **Hint** to find the odd tile. In a regular game, open **Hint → Compare** to see other plans. |
+| 1.3 · Learn from opponents | Try **Master** in New game. After a hand, choose **Review → Try another move**. Play the alternate line or return at any time. |
+| 1.4 · Make the table yours | Visit **Record** for statistics by ruleset. Change **Settings → Style** for table and tile finishes. Enable optional table music under **Play**. |
+
+![A practice lesson for Seven Pairs with three starting levels](docs/screens/lesson.webp)
 
 ## Two tables
 
@@ -29,6 +47,27 @@ Open **Hand guide → Competition · 81 → Special** for hands including Nine G
 
 Opponents and hints use the player's own tiles and the public table. They check special shapes, potential points, the cost of opening the hand and qualifying waits. Easy occasionally makes a random choice. Normal and Hard give more weight to valuable patterns. The advisor uses the strongest evaluation independently of the opponent setting. Planning is heuristic. The scorer calculates a completed hand separately.
 
+**Compare** shows up to three candidate finishes. Each option shows the named pattern’s value and progress. The raised tile is the proposed discard. Underlines mark tiles to keep. The example total can include extra patterns and shows one possible scoring finish. Tap **Select** to return with a tile raised, then decide whether to discard. There may be fewer alternatives near the end of the wall.
+
+![Two needed Bamboo tiles complete this Pure Straight plan](docs/screens/plans.webp)
+
+### Practice, puzzles and medals
+
+- **Practice** starts partway through a Competition hand at the normal eight-point minimum. Each of the 81 entries has Beginner, Intermediate and Advanced positions. Hints know your training goal. A prepared position gives a possible route and other players can still interrupt it. Try again for another deal.
+- **Daily puzzle** asks which discard leaves the most unseen copies that could win on your next ordinary draw. All tied best answers count. After the first answer you can compare every discard. Your device’s local calendar determines the puzzle.
+- **Collection** counts a scoring pattern once per regular Competition win. You earn bronze at one, silver at five and gold at ten. Win at Hard difficulty with the eight-point minimum for a separate mastery mark. Tap a pattern to see its first winning hand and best score. Practice, puzzles and replay have separate records.
+- **Record** separates Classic fan and Competition point totals. Finish a hand to unlock Moonlight, win a hand for Celadon, finish ten for Cinnabar and earn five patterns for Porcelain. The four winds change the lighting and framing of the lake scene. Motion, sound effects and table music have independent switches.
+
+### Decisions and replay
+
+**Safe** emphasizes speed and lower discard risk. **Balanced** considers value too. **Ambitious** pursues higher-scoring patterns. An exclamation mark warns about higher estimated risk based on visible sets and discards. Even a low-risk tile can lose.
+
+With **Personalities**, Lin plays for speed, Mei plays defensively and Bo aims for high values. **Master** adjusts their choices to the score, remaining draws and exposed sets. Difficulty still controls how strongly they play.
+
+![Reviewing a discard and seeing how another player used it](docs/screens/review.webp)
+
+**Review** reconstructs your turns from the finished hand. **Table** shows the public information at the selected move. The replay starts with the same tiles, hands and wall. Later choices can change. Return to the original result with **End replay**. While that result remains saved, **Record → Last hand** brings it back. Dealing the next hand replaces its review.
+
 ## Source and build
 
 Open `assets/index.html` in a current desktop browser for a local preview. No server or network is needed. See [the Android instructions](android/README.md) to build the APK with `bash build.sh`. The distribution excludes signing credentials. Keep your own signing files private for future upgrades.
@@ -41,9 +80,12 @@ Optional checks with Node 20 or newer
 - `node tests/mcrstrategy.cjs` checks waits and special-hand decisions.
 - `node tests/mcrgame.cjs` checks seat changes, scoring transfers, minimums and replacement tiles.
 - `node tests/quick.cjs` plays a few Classic hands.
-- `node tests/phone.cjs` and `node tests/preview.cjs` use Playwright and a Chromium executable specified via `CHROME`. They write temporary screenshots to `/tmp`.
+- `node tests/coach.cjs` exercises alternative plans, opponent behavior, calls and hidden-information boundaries.
+- `node tests/training.cjs` checks tile inventories and possible completions for all 243 practice configurations, plus puzzle grading.
+- `node tests/review.cjs` and `node tests/records.cjs` check replay, duplicate credits and milestone awards.
+- `node tests/phone.cjs`, `node tests/feedback.cjs` and `node tests/journey.cjs` use Playwright and a Chromium executable specified via `CHROME`. Each accepts the path to an extracted APK’s `assets/index.html`. The phone check writes temporary screenshots to `/tmp`.
 
-Artwork includes a generated lake illustration, procedural SVG tiles and a launcher icon with vector source in `tests/icon.svg`. The Cormorant Garamond, Lato and scoring library licenses are in `assets`.
+The app bundles an original instrumental loop and tile sound. Artwork includes a generated lake illustration, procedural SVG tiles and a launcher icon with vector source in `tests/icon.svg`. The Cormorant Garamond, Lato and scoring library licenses are in `assets`.
 
 ## Rules references
 

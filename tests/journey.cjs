@@ -107,6 +107,9 @@ const path=require('node:path');
     assert.equal(await p.evaluate(()=>modal),'result');
     assert.deepEqual(await active(),original[0]);
     assert.deepEqual(await saves(),original);
+    await tap('home');await tap('stats');await tap('lastHand');
+    assert.equal(await p.evaluate(()=>modal),'review');
+    assert.deepEqual(await saves(),original);
     assert.deepEqual(errors,[]);
     console.log('640×360 journey passed. Separate saves, drill win, daily retention, regular awards and isolated replay restored.');
   }finally{await browser.close()}
