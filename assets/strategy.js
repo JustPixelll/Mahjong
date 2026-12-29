@@ -26,7 +26,7 @@
       }
   // Restrict the same exact shape dynamic program for groups which all
   // have to include a 5, an outside tile, or exclusively runs.
-  const subsets=[null,'All Fives','Outside Hand','All Chows'];
+  const subsets=[null,'All Fives','Outside Hand','All Chows','All Pungs'];
   const constrained=subsets.map((_,kind)=>Array.from({length:10},(_,rank)=>{
     const row=edges[+(rank===9)], filtered=[];
     for(let i=0;i<row.length;i+=3){
@@ -37,6 +37,7 @@
       if(kind===1&&((begin&&(rank<2||rank>4))||(extra&&rank!==4))) continue;
       if(kind===2&&((begin&&rank!==0&&rank!==6)||(extra&&rank!==0&&rank<8)))continue;
       if(kind===3&&(triplet||(eyes&&rank===9)))continue;
+      if(kind===4&&begin)continue;
       filtered.push(a,b,row[i+2]);
     }
     return filtered;
@@ -305,7 +306,9 @@
     function goal(title,points,dist,detail=''){
       if(dist>5 || dist>d+2 || dist<d)return;
       const excess=dist-d, meets=Math.max(0,minimum-points-fixed-(open?0:2));
-      const reward=4.4*Math.log2(1+points/5)+2.1*fixed-3.1*meets-11*excess-1.6*dist;
+      const ambitious=ctx.style==='ambitious',quick=ctx.style==='safe';
+      const reward=(ambitious?7.8:quick?2.3:4.4)*Math.log2(1+points/5)+2.1*fixed-
+        3.1*meets-(ambitious?7:quick?14:11)*excess-1.6*dist;
       if(reward>route){
         plan=title;tip=detail;route=reward;projected=points;
       }
@@ -429,6 +432,22 @@
     const canFlush=!(suitMask&(suitMask-1));
     let boost=0, plan='';
     function goal(b,text) { if(b>boost) { boost=b; plan=text; } }
+    if(ctx.style==='ambitious'){
+      const oneSuit=canFlush&&dominant&&(!suitMask||suits[Math.log2(suitMask)]===dominant);
+      if(oneSuit){
+        goal(14-3*off,'a half flush');
+        goal(20-3.5*(off+honors),'a full flush');
+      }
+      if(!chows)goal(3*pungs+2*pairs-1,'all pungs');
+      if(!ms.length){
+        goal((pairs+pungs-2)*3,'seven pairs');
+        const singles=orphans.reduce((k,t)=>k+Number(n[t]>0),0);
+        if(singles>=9&&orphans.every(t=>n[t]||live[t]))goal((singles-7)*4,'Thirteen Orphans');
+      }
+      const dragonCount=dragons.reduce((k,t)=>k+Math.min(3,n[t]+used[t]),0);
+      if(dragonCount>=5&&ms.filter(m=>m.tiles[0]<31).length<=1&&
+        dragons.every(t=>n[t]+used[t]+live[t]>=3))goal(5*dragonCount-15,'Big Three Dragons');
+    }
     if(deficit>0) {
       if(canFlush && dominant>0 && off<=3 && (!suitMask || suits[Math.log2(suitMask)]===dominant)) {
         goal(Math.max(0,6-off)*(deficit>2?1.35:0.65),'one suit with honors');
@@ -533,7 +552,7 @@
         if(!outs)rank-=18;
       }
       if(discarded!=null){
-        if(!n[discarded])rank+=0.12;
+      if(!n[discarded])rank+=0.12;
         if(discarded>=27&&!value(discarded,ctx))rank+=0.12;
         if(level===2&&ctx.remaining<23)rank+=(4-live[discarded])*0.5;
       }
@@ -572,6 +591,31 @@
     const why=r.plan?'This keeps a route to '+r.plan+'.'+(r.tip?' '+r.tip:''):alone?(t>=27?'A lone honor cannot form a chow.':'This tile has no partner or close neighbors.'):'This keeps useful groups together.';
     return why+' '+(r.outs===1?'One unseen tile can':r.outs+' unseen tiles can')+(r.distance===1?' leave you one tile from a complete hand.':' move you closer to a complete hand.');
   }
+  // Keep the 1.1 search deterministic for callers that supply no policy.
+  // Apply the same preference to passing and calling, then charge a danger
+  // premium only on actual discards and only for risk above the table floor.
+  function applyPolicy(r,tab) {
+    const {ctx,mcr}=tab;
+    if(!ctx.style)return;
+    const ready=r.distance===0&&r.outs>0;
+    if(ctx.style==='safe'){
+      r.rank+=Math.sqrt(r.outs)*2+Math.sqrt(r.discardOuts)*1.5-4*r.distance;
+      if(ready)r.rank+=6;
+    }else if(ctx.style==='ambitious'){
+      if(ready){
+        const best=Math.max(...r.waits.map(w=>Math.max(w.self,w.discard)));
+        r.rank+=(mcr?7:6)*Math.log2(1+best);
+      }else if(!mcr&&r.outs){
+        const f=r.plan&&/full flush|seven pairs/.test(r.plan)?4:r.plan?2:0;
+        r.rank+=2.5*f;
+      }
+    }
+    if(r.tile!=null&&ctx.alerts&&ctx.defense){
+      const risk=ctx.alerts[r.tile].score;
+      const scale=ctx.remaining<26 ? 0.31 : ctx.remaining<52 ? 0.18 : 0.06;
+      r.rank-=Math.max(0,risk-20)*ctx.defense*scale*(ready ? 0.72 : 1);
+    }
+  }
   function best(tiles,ms,tab,level) {
     let pick=null;
     const options=Array.from(new Set(tiles));
@@ -585,6 +629,7 @@
       const t=options[i], hand=tiles.slice();
       hand.splice(hand.indexOf(t),1);
       const r=evaluate(hand,ms,tab,t,level);
+      applyPolicy(r,tab);
       if(level<2) r.rank+=Math.random()*(level===0?8:1.75);
       if(!pick || r.rank>pick.rank) pick=r;
     }
@@ -602,6 +647,7 @@
     }
     const tab=table(tiles,ms,ctx);
     const pass=evaluate(tiles,ms,tab,null,level);
+    applyPolicy(pass,tab);
     let pick=null, score=pass.rank+(level===0?-3:1.4);
     for(const ch of choices) {
       const use=ch.tiles.slice(), hand=tiles.slice();
@@ -617,7 +663,8 @@
       }
       const r=kong?evaluate(hand,opened,after,null,level):best(hand,opened,after,level);
       if(!r) continue;
-      let rank=r.rank+(kong?2.2:0);
+      if(kong)applyPolicy(r,after);
+      let rank=r.rank+(kong?2.2:0)+(ctx.callBias||0);
       if(tab.mcr&&!ms.some(m=>!m.concealed)&&!kong){
         rank-=2.2;
         if(pass.plan&&/(Pairs|Orphans|Gates|Concealed Pungs|Knitted Tiles)/.test(pass.plan)&&r.distance>=pass.distance)rank-=6;
@@ -657,10 +704,188 @@
       }else fixed.push(group);
       for(let j=0;j<(added?1:4);j++)hand.splice(hand.indexOf(t),1);
       const r=evaluate(hand,fixed,table(hand,fixed,ctx),null,2);
+      applyPolicy(r,{ctx,mcr:ctx.mode==='mcr'});
       if(r.distance>pass.distance || (!r.outs&&pass.outs))continue;
       if(r.rank+3>highest){highest=r.rank+3;pick=i}
     }
     return pick;
   }
-  globalThis.Strategy={distance,discard,claim,preview,kong};
+  // A hint can expose several ways to finish. Here we retain a witness
+  // (one legal 14-tile pattern) for each suggestion. This is intentionally
+  // separate from the CPU's quicker policy evaluation used on every turn.
+  const trail=new Uint16Array(34*250);
+  const fitting=[new Int16Array(250),new Int16Array(250)];
+  function routes(tiles,ms=[],ctx={},style='balanced'){
+    const tab=table(tiles,ms,ctx),{live,mcr}=tab;
+    const target=14-ms.length*3,own=count(tiles),used=exposed(ms);
+    if(tiles.length!==target||!tiles.length)return [];
+    const families=mcr?McrCatalog:Rules.catalog;
+    const entries=new Map(families.map(x=>[x.name,x]));
+    const hits=new Map();
+    const recommended=discard(tiles,ms,{...ctx,style}).tile;
+    const safe=style==='safe',bold=style==='ambitious';
+    const choices=new Map();
+    function candidate(hand,label='',detail='',last=null){
+      if(hand.length!==target)return;
+      const need=count(hand),keep=[],missing=[],drop=[];
+      for(let t=0;t<34;t++){
+        if(need[t]>own[t]+live[t])return;
+        const n=Math.min(own[t],need[t]);
+        for(let i=0;i<n;i++)keep.push(t);
+        for(let i=n;i<need[t];i++)missing.push(t);
+        for(let i=n;i<own[t];i++)drop.push(t);
+      }
+      const d=missing.length;
+      if(!d||d>8||d>ctx.remaining)return;
+      let tile=recommended;
+      if(!drop.includes(tile)){
+        // Choose among the spare tiles without cannibalizing this route.
+        const cost=t=>{
+          if(!choices.has(t)){
+            const copy=tiles.slice();copy.splice(copy.indexOf(t),1);
+            const danger=ctx.alerts?ctx.alerts[t].score:0;
+            choices.set(t,steps(count(copy),used,ms.length,mcr)*20+danger*(safe ? 0.18 : 0.04)+(t<27 ? 0.4 : 0));
+          }
+          return choices.get(t);
+        };
+        tile=drop.reduce((x,y)=>cost(y)<cost(x)?y:x);
+      }
+      // A late-stage plan must actually have a qualifying finish under
+      // the selected minimum. For example, 6 + two flowers fails MCR 8.
+      const winTile=last==null?missing[0]:last;
+      if(!missing.includes(winTile))return;
+      let sample,qualifying,self;
+      for(const draw of [true,false]){
+        self=draw;
+        sample=Rules.score(hand,ms,{mode:ctx.mode,seat:ctx.seat||0,round:ctx.round||0,
+          flowers:ctx.flowers||[],self,winTile,
+          lastCopy:mcr&&((ctx.publicSeen||[])[winTile]||0)+(drop.includes(winTile)?1:0)===3});
+        qualifying=sample&&(mcr?sample.qualifying:sample.fan);
+        if(sample&&qualifying>=tab.minimum)break;
+      }
+      if(!sample||qualifying<tab.minimum)return;
+      const matched=entries.get(label);
+      let item=matched&&sample.items.find(x=>x.id===matched.id);
+      if(!item){
+        item=sample.items.filter(x=>mcr?
+          x.id!==81&&x.id!==80&&x.id!==56&&x.id!==62&&x.id<77:
+          ['Hands','Honors','Limits'].includes(Rules.catalog.find(e=>e.id===x.id)?.category))
+          .sort((a,b)=>b.fan-a.fan)[0];
+        if(!item)return;
+        detail='';
+      }
+      const entry=mcr?McrCatalog[item.id-1]:Rules.catalog.find(x=>x.id===item.id);
+      if(!entry)return;
+      const scarcity=missing.reduce((v,t)=>v+1/live[t],0);
+      const points=mcr?entry.fan:3*entry.fan;
+      const rank=(safe?2.3:bold?7.3:4.7)*Math.log2(1+points)-
+        d*(safe?25:bold?9:15)-scarcity*1.6+(tile===recommended?2.5:0);
+      const prior=hits.get(entry.name);
+      if(prior&&prior.rank>=rank)return;
+      const pairs=entry.name==='Seven Pairs'||entry.name==='Seven Shifted Pairs';
+      const progress=pairs?count(keep).reduce((a,n)=>a+(n>>1),0)+' / 7 pairs':(14-d)+' / 14 tiles';
+      hits.set(entry.name,{name:entry.name,id:mcr?entry.id:0,value:entry.fan,progress,
+        rank,score:qualifying,distance:d,tile,keep,missing,winTile,self,reason:detail||entry.description,style});
+    }
+    // Complete the required tiles with an exact number of free sets and
+    // possibly the eyes. Break ties in favor of draws with more unseen copies.
+    function shape(label,detail='',base=[],mask=null,kind=0,pairNeeded=true){
+      if(label&&!entries.has(label))return;
+      const fixed=count(base),k=(target-base.length-(pairNeeded?2:0))/3;
+      if(!Number.isInteger(k)||k<0)return;
+      if(!k&&!pairNeeded){candidate(base,label,detail);return}
+      const end=2*k+Number(pairNeeded);
+      let cur=fitting[0],next=fitting[1];
+      cur.fill(-1);cur[0]=0;
+      for(let t=0;t<34;t++){
+        const free=own[t]+live[t]-fixed[t];
+        if(free<0)return;
+        const available=Math.max(0,own[t]-fixed[t]);
+        const cap=mask&&!mask[t]?0:free;
+        const es=constrained[kind][t>=27?9:t%9];
+        next.fill(-1);
+        for(let j=0;j<es.length;j+=3){
+          const a=es[j],b=es[j+1],take=es[j+2];
+          if(cur[a]<0||take>cap||b%10>end||(t%9===0&&a>=10))continue;
+          const kept=Math.min(available,take);
+          const points=cur[a]+kept*128+(take-kept)*live[t];
+          if(points>next[b]){
+            next[b]=points;
+            trail[t*250+b]=a+take*256;
+          }
+        }
+        const tmp=cur;cur=next;next=tmp;
+      }
+      if(cur[end]<0)return;
+      let state=end;
+      const hand=base.slice();
+      for(let t=33;t>=0;t--){
+        const step=trail[t*250+state];
+        for(let j=step>>8;j;j--)hand.push(t);
+        state=step&255;
+      }
+      candidate(hand,label,detail);
+    }
+    // Start with exact waits when already close, including unusual shapes.
+    for(const t of new Set(tiles)){
+      const after=tiles.slice();
+      after.splice(after.indexOf(t),1);
+      if(steps(count(after),used,ms.length,mcr)!==0)continue;
+      for(let z=0;z<34;z++)if(live[z])candidate(after.concat(z),'','',z);
+    }
+    shape('');
+    if(ms.every(m=>m.type==='chow'))shape('All Chows','',[],null,3);
+    if(ms.every(m=>m.type!=='chow'))shape('All Pungs','',[],null,4);
+    if(ms.every(m=>m.tiles.some(t=>t<27&&t%9===4)))shape('All Fives','',[],null,1);
+    if(ms.every(m=>m.tiles.some(t=>t>=27||t%9===0||t%9===8)))shape('Outside Hand','',[],null,2);
+    for(const sp of restricted)if(!used.some((v,i)=>v&&!sp.mask[i]))shape(sp.title,sp.tip,[],sp.mask);
+    const sets=mcr?tab.goals.sets:possibleSets(ms,used,own,live);
+    for(const {sp,keys,need} of sets){
+      const base=keys.flatMap(t=>Array(need[t]).fill(t));
+      shape(sp.title,sp.detail,base,null,0,sp.eye==null);
+    }
+    if(!ms.length){
+      const slots=[];
+      for(let t=0;t<34;t++)for(let j=0;j<(mcr?2:1);j++){
+        if(own[t]+live[t]<2*j+2)break;
+        slots.push({t,weight:Math.max(0,Math.min(2,own[t]-2*j))*100+live[t]-j});
+      }
+      slots.sort((a,b)=>b.weight-a.weight);
+      candidate(slots.slice(0,7).flatMap(x=>pair(x.t)),'Seven Pairs');
+      for(const t of orphans)candidate(orphans.concat(t),'Thirteen Orphans');
+      for(let s=0;s<27;s+=9){
+        const gates=[0,0,0,1,2,3,4,5,6,7,8,8,8].map(t=>s+t);
+        for(let i=0;i<9;i++)candidate(gates.concat(s+i),'Nine Gates','',s+i);
+        if(mcr)for(let start=0;start<3;start++){
+          const shifted=Array.from({length:7},(_,i)=>pair(s+start+i)).flat();
+          candidate(shifted,'Seven Shifted Pairs');
+        }
+      }
+    }
+    if(mcr&&ms.length<2){
+      const collect=(a,k)=>a.filter(t=>own[t]+live[t]>0).sort((a,b)=>
+        Number(!!own[b])-Number(!!own[a])||live[b]-live[a]).slice(0,k);
+      for(const pat of knits){
+        const detail='Collect '+knitNote(pat)+'.';
+        shape('Knitted Straight',detail,pat);
+        if(!ms.length)for(const nh of [5,6,7]){
+          candidate(collect(winds.concat(dragons),nh).concat(collect(pat,14-nh)),
+            nh===7?'Greater Honors and Knitted Tiles':'Lesser Honors and Knitted Tiles',
+            'Keep '+nh+' different honors and '+(14-nh)+' different tiles from '+knitNote(pat)+'.');
+        }
+      }
+    }
+    const sorted=Array.from(hits.values()).sort((a,b)=>b.rank-a.rank);
+    const answers=[],versions=new Set();
+    for(const item of sorted){
+      const key=item.missing.join(',')+'/'+item.keep.join(',');
+      if(versions.has(key))continue;
+      versions.add(key);
+      answers.push(item);
+      if(answers.length===3)break;
+    }
+    return answers;
+  }
+
+  globalThis.Strategy={distance,discard,claim,preview,kong,routes};
 })();
