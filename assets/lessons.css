@@ -1,0 +1,87 @@
+/* Browsing uses two short columns, with the filter controls always in view. */
+.panel.book,.panel.practice,.panel.goal,.panel.daily{width:min(185rem,95vw);padding:0 5rem}
+.panel.book,.panel.practice{height:94vh}
+.lsProgress,.lsDate,.lsPts{margin-left:auto;color:#c5e0d4;font-size:3.85rem}
+.lsProgress b,.lsPts{color:var(--gold)}
+.lsProgress span{display:block;width:100%;height:.95rem;background:#031f1cb3;border-radius:4rem;margin-top:1.5rem;overflow:hidden}
+.lsProgress i{display:block;height:100%;background:#f8cc79;border-radius:4rem}
+.lsContinue{color:var(--gold)}
+.lsSearch{display:grid;grid-template-columns:1.55fr 1fr 1fr;gap:2rem;padding:2.4rem 0 1.8rem}
+.lsSearch input,.lsSearch select{font:3.85rem Lato,sans-serif;line-height:1.2;color:var(--white);border-radius:2.1rem;border:1px solid #d6ba7c77;background:#072b28;padding:0 2.4rem;min-width:0;height:10.6rem;user-select:text;-webkit-user-select:text}
+.lsSearch input::placeholder{color:#b4d2c8}
+.lsSearch input:focus,.lsSearch select:focus{outline:1px solid var(--gold)}
+.lsLegend{font-size:3.55rem;color:#c8ddd3;line-height:1.3;padding:0 0 1.6rem;text-align:center}
+.lsLegend b{color:#f9da9b}
+#lsRows{padding:1rem .5rem 3.4rem;flex:1}
+#lsRows h4{margin:2.5rem 0 1.75rem;color:#f6d79d}
+#lsRows h4:first-child{margin-top:0}
+.lsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.7rem}
+.lsCard{display:flex;align-items:center;text-align:left;white-space:normal;gap:2.8rem;min-height:14.5rem;padding:1.8rem 2.5rem;border-radius:2.4rem;background:#05272390;border:1px solid #b5dcc121}
+.lsCard:active,.lsCard.earned{background:#21604d80;border-color:#c4c58250}
+.lsMarker{display:grid;place-items:center;flex:none;color:#b1d5c6;font-size:3.65rem;line-height:1;height:8.45rem;width:8.45rem;border:1px solid #96bfac59;border-radius:50%}
+.lsMarker.drill{color:#a7ead0;border-color:#a7ead0}
+.lsLabel{flex:1;font-size:4.15rem;line-height:1.1}
+.lsLabel small{display:block;color:#b7d3c7;font-weight:400;margin-top:.85rem;font-size:3.4rem}
+.lsCard.earned small{color:#ffdc98}
+.lsCard>.icon{width:3.9rem;color:#d4be86}
+.lsMarker.Bronze,.lsAward.Bronze{color:#f8bd94;border-color:#f8bd94}
+.lsMarker.Silver,.lsAward.Silver{color:#e5f2fb;border-color:#e5f2fb}
+.lsMarker.Gold,.lsAward.Gold{color:#ffdb78;border-color:#ffdb78}
+.lsEmpty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3rem;height:100%}
+.lsEmpty>.icon{width:9rem;height:9rem;color:var(--gold)}
+/* Practice setup. The first hand and the guide example share a fixed tile lane. */
+.panel.goal header h2{font-size:6.8rem;display:flex;gap:2.8rem;align-items:center;letter-spacing:-.13rem}
+.panel.goal header button{flex:none}
+.lsN{font:700 4.1rem Lato,sans-serif;color:#a6d9bf;letter-spacing:0}
+.lsPts{font-size:3.55rem;white-space:nowrap;line-height:1;border:1px solid #d4ae6e77;padding:1.35rem 2.45rem;border-radius:6rem}
+.lsSetup{padding:3rem 0}
+.lsSetup p{font-size:3.9rem;line-height:1.32}
+.lsExample{display:flex;justify-content:center;--tw:min(9.55rem,4.85vw);margin:3.75rem 0 5rem}
+.lsExample.many{--tw:min(8.7rem,4.25vw)}
+.lsExample .groups{gap:1.25rem}
+.lsRibbons,.lsAward,.lsControls{display:flex;align-items:center;gap:2.6rem}
+.lsRibbons{margin-bottom:2rem;justify-content:space-between;font-size:3.78rem}
+.lsAward{font-weight:700;gap:1.3rem}
+.lsRibbons button{min-height:9.4rem;font-size:3.6rem}
+.lsControls b{color:#ffe2ae}
+.lsControls .segments button{min-height:10.6rem;font-size:3.85rem}
+.lsControls .icon{width:4.1rem;height:4.1rem;color:#c3f6dd}
+.lsSetup .lsLevelNote{font-size:3.7rem;color:#c2dccc;margin-top:1.5rem}
+.panel.goal footer button,.panel.daily footer button{min-width:21rem;padding:0 4.1rem}
+.panel.goal footer small,.panel.daily footer small{color:#c6dfd1}
+/* Daily puzzle. Lift and tint the current discard and keep checking separate. */
+.panel.daily{width:min(195rem,96vw)}
+.lsQuestion{text-align:center;padding:5.6rem 0 4.5rem}
+.lsQuestion h3{margin:0 auto 2.1rem;max-width:145rem;font-size:6.45rem;line-height:1.05}
+.lsQuestion .lsTip{color:var(--mute);font-size:3.75rem}
+.lsRack{display:flex;justify-content:center;align-items:center;gap:.56rem;--tw:min(12rem,5.63vw);padding:7rem 0 6rem}
+.lsPick{border-radius:1.35rem;display:grid;place-items:center}
+.lsRack .piece{box-shadow:inset 0 0 0 .19rem #eedbb5,0 .85rem 0 #c6b78b,0 1.65rem 0 #298a78,0 2rem 1.4rem #021918b8}
+.lsRack .chosen .piece{top:-1.8rem;outline:.55rem solid #ffcc70;background:#ffdea0;box-shadow:0 1rem 0 #b28444,0 1.65rem 0 #3f9f88,0 2rem 3rem #fac65d55}
+.lsSolved{padding:2rem 0 2.6rem}
+.lsSolved .lsRack{--tw:min(10rem,5.5vw);padding:4rem 0 4.3rem}
+.lsVerdict,.lsVerdict>*,.lsWaits,.lsWaits>span{display:flex;align-items:center}
+.lsVerdict{justify-content:space-between;--tw:6.7rem;gap:2.3rem;font-size:4.15rem}
+.lsVerdict>*{gap:1.8rem}
+.lsVerdict strong{color:#c4e7d0}
+.lsVerdict span{color:var(--gold)}
+.lsSolved p{text-align:center;line-height:1.3;font-size:3.92rem}
+.lsWaits{--tw:6.9rem;gap:2.7rem;justify-content:center;flex-wrap:wrap}
+.lsWaits>span{gap:1.15rem;margin-top:2.2rem}
+.lsWaits b{color:#ffe1a6}
+@media (max-aspect-ratio: 19/10){
+  .lsLegend{font-size:3.35rem}
+  .lsCard{gap:2rem;padding:1.8rem 2rem}
+  .lsVerdict{font-size:3.95rem}
+  .lsProgress{font-size:3.6rem}
+  .panel.goal header h2{font-size:6.1rem}
+  .panel.goal footer button,.panel.daily footer button{padding:0 3rem;min-width:18rem}
+}
+.lsSetup.lsWon{padding:1.6rem 0 2rem}
+.lsWon .lsRibbons{margin-bottom:1.3rem}
+.lsWon .lsExample{--tw:min(8.15rem,4.2vw);margin:2.6rem 0 3.2rem}
+.lsWon p{font-size:3.72rem}
+.lsQuestion{padding:4rem 0}
+.lsQuestion h3{max-width:none;font-size:6.25rem}
+.lsQuestion .lsRack{padding:5.8rem 0}
+.panel.book .round-btn,.panel.practice .round-btn,.panel.daily .round-btn,.panel.goal .round-btn{min-width:11rem;min-height:11rem}

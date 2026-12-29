@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="at.jadetable.mahjong.dual"
-    android:versionCode="2"
-    android:versionName="1.1">
+    package="at.jadetable.mahjong.jade"
+    android:versionCode="5"
+    android:versionName="1.4">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-feature android:name="android.hardware.screen.landscape" android:required="true" />
     <application
-        android:label="Jade Table 1.1"
+        android:label="Jade Table 1.4"
         android:icon="@drawable/icon"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="false"

@@ -102,6 +102,11 @@
   }
   function chooseDiscard(g,i,plan,level){
     const p=g.players[i],ctx=context(g,i,plan,level);
+    if(!ctx.remaining){
+      const tile=p.hand.reduce((a,b)=>ctx.alerts[b].score<ctx.alerts[a].score?b:a);
+      return {tile,style:ctx.style,finalDiscard:true,risk:ctx.alerts[tile],plan:'',outs:0,improving:[],waits:[],
+        reason:'No draws remain. This is one of your lowest-risk discards based on the visible tiles. An opponent could still win.'};
+    }
     const pick=Strategy.discard(p.hand,p.melds,ctx,level);
     if(pick){
       pick.risk=ctx.alerts[pick.tile];
@@ -185,4 +190,3 @@
   }
   globalThis.Coach={discard,claim,kong,routes,risk,profile,previewCall,botDiscard,botClaim,botKong};
 })();
-

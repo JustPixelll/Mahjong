@@ -261,8 +261,6 @@ h4{font-size:3.85rem;margin:2.8rem 0 2.3rem;color:#eed5a2}
 @media(max-aspect-ratio:1/1){
   .op2{top:10%}
 }
-.held.drawn{animation:drawTile .2s ease-out}
-@keyframes drawTile{from{transform:translateY(-1.3rem)}to{transform:none}}
 
 
 /* Edition 1.1 • Keep the mode visible at the table and inside the guide. */

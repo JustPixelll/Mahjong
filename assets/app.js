@@ -3,6 +3,12 @@ const stage=document.getElementById('stage'), overlay=document.getElementById('o
 const winds=Game.winds, names=Game.names;
 const faces=document.getElementById('faces');
 const glyphs={
+ lotus:'M5 19H19M7 4H17V9C17 16 7 16 7 9ZM7 6H3Q3 12 8 12M17 6H21Q21 12 16 12M12 14V19',
+ puzzle:'M4 5H8Q7 1 11 1Q15 1 14 5H19V10Q23 9 23 13Q23 16 19 15V20H13Q14 16 11 16Q8 16 9 20H4Z',
+ aim:'M12 4A8 8 0 1 0 20 12M12 8A4 4 0 1 0 16 12M12 12L21 3M17 7V3M17 7H21',
+ chart:'M4 20H20M6 16V10M12 16V4M18 16V7',
+ undo:'M3 11A9 9 0 1 1 6 19M3 4V11H10M12 7V12L16 14',
+ info:'M12 3A9 9 0 1 1 11.99 3M12 10V16M12 7V7.3',
  play:'M7 4L20 12 7 20Z',pause:'M7 4V20 M17 4V20',
  close:'M5 5L19 19M19 5L5 19', right:'M5 12H19M13 5L20 12 13 19',
  book:'M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20',
@@ -17,7 +23,7 @@ const glyphs={
 };
 const icon=k=>`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==='pause'?3:1.75}" stroke-linecap="round" stroke-linejoin="round"><path d="${glyphs[k]}"/></svg>`;
 const act=(id,content,cls='',label='',attrs='')=>`<button class="${cls}" data-do="${id}" ${label?'aria-label="'+label+'"':''} ${attrs}>${content}</button>`;
-const tile=(t,cls='')=>`<span class="piece ${cls}" role="img" aria-label="${Tiles.name(t)}"><svg viewBox="0 0 100 135"><use href="#mj${t}"/></svg></span>`;
+const tile=(t,cls='')=>`<span class="piece ${cls}" data-face="${t}" role="img" aria-label="${Tiles.name(t)}"><svg viewBox="0 0 100 135"><use href="#mj${t}"/></svg></span>`;
 const strip=a=>a.map(t=>tile(t)).join('');
 const groups=a=>`<span class="groups">${a.map(g=>`<span class="set">${strip(g)}</span>`).join('')}</span>`;
 const capital=s=>s[0].toUpperCase()+s.slice(1);
@@ -26,7 +32,7 @@ const PKEY='jade.prefs.v1',GKEY='jade.match.v1';
 function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback}catch(e){return fallback}}
 function write(key,val){try{localStorage.setItem(key,JSON.stringify(val))}catch(e){saveFailed=true}}
 let saveFailed=false;
-const pref=Object.assign({indices:true,sound:true,speed:1,mode:'mcr',minimum:8,hkMin:0,mcrMin:8,difficulty:1,length:4},read(PKEY,{}));
+const pref=Object.assign({indices:true,sound:true,speed:1,mode:'mcr',minimum:8,hkMin:0,mcrMin:8,difficulty:1,length:4,master:0,style:1,match:true,counts:true,risk:false,sets:false,waits:true,preview:true,music:false,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,table:0,tiles:0,scene:true},read(PKEY,{}));
 let g=read(GKEY,null), inGame=false, modal='', previous='', selected=-1, timer=0, config, suggestion, focusSeat=0,tab='How to play';
 if(g && (g.version!==1||!g.players||!g.config))g=null;
 const unfinished=()=>g&&(!g.end||!g.end.final);
@@ -47,20 +53,22 @@ function makeFaces(){
   }).join('')+'</defs>';
 }
 function home(){
-  const resume=unfinished();
+  const resume=unfinished(), found=Object.keys(ledger.book).length;
   return `<section class="home">
-    <div class="top-tools">${act('audio',icon(pref.sound?'sound':'mute'),'round-btn','Toggle sound') }${act('settings',icon('gear'),'round-btn','Settings')}</div>
+    <div class="top-tools">${act('learn',icon('info')+'How to play','glass')}${act('settings',icon('gear'),'round-btn','Settings')}</div>
     <div class="lobby">
       <div class="brand"><div class="ornament"><i></i>${icon('flower')}<i></i></div>
       <h1>Jade Table</h1><div class="subtitle">Chinese Mahjong</div></div>
       <div class="main-actions">
         ${act(resume?'resume':'new',(resume?'Continue game':'New game')+icon('right'),'primary large')}
-        <div class="row">
-          ${resume?act('new','New game','secondary'):act('learn',icon('book')+'How to play','secondary')}
-          ${act('guide',icon(resume?'book':'tile')+'Hand guide','secondary')}
-        </div>
+        <div class="row">${act('practice',icon('aim')+'Practice','secondary')}${act('guide',icon('book')+'Hand guide','secondary')}</div>
+        ${resume?act('new','New game','otherGame'):''}
       </div>
-      <small>${resume?`${modeName()} &nbsp;·&nbsp; ${winds[g.round]} ${g.index%4+1} &nbsp;·&nbsp; ${g.config.minimum} ${unit()} minimum`:'Hong Kong Classic &nbsp; · &nbsp; Chinese Competition'}</small>
+    </div>
+    <div class="dock">
+      ${act('daily',icon('puzzle')+'<span>Daily puzzle<small>'+(ledger.daily[Records.day()]?'See answer':'One discard')+'</small></span>','dockBtn')}
+      ${act('book',icon('lotus')+'<span>Collection<small>'+found+' / 81 patterns</small></span>','dockBtn')}
+      ${act('stats',icon('chart')+'<span>Record<small>'+(ledger.mcr.wins+ledger.classic.wins)+' wins</small></span>','dockBtn')}
     </div>
   </section>`;
 }
@@ -90,18 +98,14 @@ function compass(){
 }
 function hand(){
   const p=g.players[0], draw=g.phase==='move'&&g.turn===0&&g.drawn!=null;
-  const h=p.hand.map((t,i)=>act('pick'+i,tile(t),'held '+(selected===i?'chosen ':'')+(draw&&i===p.hand.length-1?'drawn':''),Tiles.name(t))).join('');
+  const aids=rackAids(p,draw);
+  const h=p.hand.map((t,i)=>act('pick'+i,tile(t)+aids[i].mark,'held '+aids[i].cls+' '+(selected===i?'chosen ':'')+(draw&&i===p.hand.length-1?'drawn':''),Tiles.name(t)+aids[i].label)).join('');
   const m=p.melds.map(m=>`<span class="set ${m.concealed?'closed':''}">${strip(m.tiles)}</span>`).join('');
   return `<div class="rack">${h}${m?act('player0',m,'mygroups','Declared groups'):''}</div>`;
 }
 function afterDiscard(p){
-  if(Game.left(g)===0)return 'Last discard · Tap again to play';
-  const r=Strategy.preview(p.hand,p.melds,Game.context(g,0),selected);
-  if(r.distance>0)return 'Tap again to discard';
-  if(!r.outs)return r.waits.length?'Below the minimum':'No unseen winning tiles';
-  const route=r.discardOuts?'Ready':'Self-draw';
-  const what=r.improving.length===1?' · '+Tiles.name(r.improving[0]):'';
-  return route+what+' · '+r.outs+' unseen';
+  const t=p.hand[selected],ctx=Game.context(g,0),seen=pref.counts?Math.max(0,4-ctx.seen[t])+' unseen':'';
+  return [seen,pref.risk?Coach.risk(g,0,t).label+' risk':'',Game.left(g)===0?'Last discard':''].filter(Boolean).join(' · ')||'Tap again to discard';
 }
 function actionRow(){
   const o=g.offer,p=g.players[0];
@@ -125,21 +129,26 @@ function actionRow(){
   }else{
     status=`<b>${names[g.turn]}${g.phase==='call'?(o.rob?' adds ':' discarded ')+Tiles.name(o.tile):' is playing…'}</b><small>${g.phase==='call'?(o.rob?'Added kong':'Checking calls'):note}</small>`;
   }
-  return `<div class="controls ${cls} ${g.phase==='move'&&!g.turn&&(Game.canWin(g)||Game.kongs(g).length)?'multiple':''}">${player(0)}<div class="status">${status}</div><div class="acts">${buttons}</div></div>`;
+  const waits=waitingStrip();
+  const extra=g.phase==='move'&&!g.turn?Number(Game.canWin(g))+Game.kongs(g).length:0;
+  return `<div class="controls ${cls} ${extra?'multiple':''} ${waits?'withWait':''} ${extra>=2?'tight':''}">${player(0)}<div class="status">${status}</div>${waits}<div class="acts">${buttons}</div></div>`;
 }
 function board(){
   const ready=Game.waiting(g)&&!g.end;
-  return `<section class="board">
+  return `<section class="board wind${g.round}">${pref.scene?scenery():''}
     <div class="trim"></div>
-    <div class="tl">${act('pause',icon('pause'),'round-btn','Pause')}${act('history',`<b>${roundLabel()}</b><small>${isMcr()?'MCR':'Classic'} · ${g.config.minimum} ${unit()} min</small>`,'roundinfo')}</div>
+    <div class="tl">${act('pause',icon('pause'),'round-btn','Pause')}${g.branch?act('restore',icon('undo')+'End replay','glass'):g.practice?act('study'+g.practice.id,`<b>Practice · #${g.practice.id}</b><small>${McrCatalog[g.practice.id-1].name}</small>`,'roundinfo goal'):act('history',`<b>${roundLabel()}</b><small>${isMcr()?'MCR':'Classic'} · ${g.config.minimum} ${unit()} min</small>`,'roundinfo')}</div>
     <div class="tr">${act('guide',icon('book')+'Guide','glass') }${act('hint',icon('hint')+'Hint','glass light','Show recommended play',ready?'':'disabled')}</div>
     ${[1,2,3].map(player).join('')}${[0,1,2,3].map(river).join('')}${compass()}
     ${actionRow()}${hand()}
   </section>`;
 }
 function render(){
+  applyPrefs();
   if(inGame)Game.syncNames(g);
   stage.innerHTML=inGame?board():home();
+  if(inGame)markMatches();
+  stage.inert=!!modal;
   if(modal)showPanel();
   else{overlay.hidden=true;overlay.innerHTML=''}
   schedule();
@@ -156,18 +165,10 @@ function setup(){
     <div class="scroll settings">
     <div class="option"><b>Rules</b>${segmented('mode',+m,[[0,'Hong Kong Classic'],[1,'Chinese Competition']])}</div>
     <div class="option"><b>Opponents</b>${segmented('difficulty',config.difficulty,levels.map((x,i)=>[i,x]))}</div>
+    <div class="option"><b>Style</b>${segmented('master',+config.master,[[0,'Personalities'],[1,'Master']])}</div>
     <div class="option"><b>Minimum ${m?'points':'fan'}</b>${segmented('minimum',min,Array.from({length:m?9:7},(_,i)=>[i,i]))}</div>
     <p class="opt-note">${text}</p>
     <div class="option"><b>Length</b>${segmented('length',config.length,Object.keys(lengths).map(x=>[+x,lengths[x]]))}</div>
-    </div><footer><small>${unfinished()?'This replaces your saved game.':m?'81 patterns · '+({1:'Single deal',4:'4 hands',16:'16 hands'})[config.length]:config.length===1?'One deal · You start as East':'East deals again after a win'}</small>${act('deal','Deal tiles'+icon('right'),'primary')}</footer>`;
+    </div><footer><small>${unfinished()?'This replaces your saved game.':config.master?'Master adapts to the scores and tiles left.':'Lin plays fast · Mei defends · Bo aims high'}</small>${act('deal','Deal tiles'+icon('right'),'primary')}</footer>`;
 }
-function options(paused){
-  return `${head(paused?'Game paused':'Settings')}
-    <div class="scroll settings">
-    ${paused?`<p class="summary">${modeName()} · ${lengths[g.config.length]} · ${levels[g.config.difficulty]} · ${g.config.minimum} ${unit()} minimum</p>`:''}
-    <div class="option"><b>Play speed</b>${segmented('speed',pref.speed,[[0,'Relaxed'],[1,'Normal'],[2,'Fast']])}</div>
-    <div class="option"><b>Tile labels</b>${segmented('indices',+pref.indices,[[1,'Numbers & letters'],[0,'Traditional']])}</div>
-    <div class="option"><b>Sound</b>${segmented('sound',+pref.sound,[[1,'On'],[0,'Off']])}</div>
-    <p class="opt-note">${saveFailed?'Local saving is unavailable.':paused?'Your game saves on this device after each move.':'Jade Table 1.1 · Offline'}</p>
-    </div><footer>${paused?act('home',icon('home')+'Save & exit','secondary'):act('learn','How to play','secondary')}${act('close',paused?'Resume':'Done','primary')}</footer>`;
-}
+function options(paused){return settingsPanel(paused)}

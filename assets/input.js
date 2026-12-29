@@ -1,7 +1,13 @@
 'use strict';
 let audio=null;
+const knock=new Audio('clack.wav');knock.volume=.68;
 function sound(type='tap'){
   if(!pref.sound)return;
+  if(type==='tile'||type==='draw'){
+    knock.playbackRate=type==='draw'?.89:1.04;
+    knock.volume=type==='draw'?.36:.68;
+    knock.currentTime=0;knock.play().catch(()=>{});return;
+  }
   try{
     if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();
     if(audio.state==='suspended')audio.resume();
@@ -15,8 +21,6 @@ function sound(type='tap'){
     }
     if(type==='end'||type==='deal'){
       (type==='deal'?[440,659]:[523,659,784,1046]).forEach((f,i)=>note(f,i*.095,.057,.59,false));
-    }else if(type==='tile'){
-      note(1170,0,.089,.056,true);note(670,.018,.048,.045,true);note(2030,.009,.025,.033,true);
     }else note(760,0,.048,.053,true);
   }catch(e){/* Audio can be disabled by the host. */}
 }
@@ -30,34 +34,46 @@ function schedule(){
   },Math.floor(duration*(g.phase==='call'?.58:.65)));
 }
 function advance(){
-  selected=-1;modal=previous='';
+  selected=-1;modal='';menuStack.length=0;
   if(g.end){modal='result';sound('end')}
   else if(g.phase==='call'||(g.phase==='move'&&g.drawn==null))sound('tile');
-  write(GKEY,g);
-  render();
+  else if(!g.turn)sound('draw');
+  saveHand();Review.record(g);render();
 }
 function launch(){
-  inGame=true;modal=previous='';selected=-1;
-  if(g.end)modal='result';
-  render();
+  inGame=true;modal=g.end?'result':'';menuStack.length=0;selected=-1;
+  Review.record(g);render();
 }
 function openModal(id){
   clearTimeout(timer);
-  if(modal!==id)previous=modal;
+  if(modal!==id&&modal){
+    const sc=overlay.querySelectorAll('.scroll,nav');
+    menuStack.push({modal,scroll:Array.from(sc,x=>x.scrollTop),query:overlay.querySelector('#search')?.value,
+      guideMode,tab,open:Array.from(overlay.querySelectorAll('details'),(d,i)=>d.open?i:-1).filter(x=>x>=0)});
+  }
   modal=id; showPanel();
 }
 function closeModal(){
   if(!modal)return;
-  modal=previous; previous='';
+  const back=menuStack.pop();
+  modal=back?back.modal:'';
+  if(back){guideMode=back.guideMode;tab=back.tab}
   render();
+  if(back){
+    const input=overlay.querySelector('#search');
+    if(back.query&&input){input.value=back.query;input.dispatchEvent(new Event('input',{bubbles:true}))}
+    overlay.querySelectorAll('details').forEach((el,i)=>el.open=back.open.includes(i));
+    overlay.querySelectorAll('.scroll,nav').forEach((el,i)=>el.scrollTop=back.scroll[i]||0);
+  }
 }
 function choose(n){
   if(g.phase!=='move'||g.turn||n<0||n>=g.players[0].hand.length)return;
-  if(n===selected){Game.discard(g,n);advance();return}
+  if(n===selected){tableAction('discard'+n);return}
   selected=n;
-  // Keep the rack in place, so the second tap hits the same physical tile.
+  // Do not move the hit box under a finger on the second tap.
   document.querySelectorAll('.held').forEach((el,i)=>el.classList.toggle('chosen',n===i));
   document.querySelector('.controls').outerHTML=actionRow();
+  markMatches();
 }
 function handle(id){
   const n=Number((id.match(/\d+$/)||['-1'])[0]);
@@ -71,17 +87,25 @@ function handle(id){
         config[key]=n;
         if(key==='minimum')config[config.mode==='mcr'?'mcrMin':'hkMin']=n;
       }
-    }
-    else{
-      pref[key]=key==='speed'?n:!!n;write(PKEY,pref);
+    }else{
+      pref[key]=['speed','style','table','tiles'].includes(key)?n:!!n;write(PKEY,pref);
       if(key==='indices')makeFaces();
+      applyPrefs();
+      if(modal==='hint'){refreshHint();return}
     }
-    showPanel();return;
+    const before=overlay.querySelector('.scroll')?.scrollTop||0;
+    showPanel();const sc=overlay.querySelector('.scroll');if(sc)sc.scrollTop=before;return;
   }
   if(id==='close'){closeModal();return}
-  if(id==='home'){modal=previous='';inGame=false;render();return}
-  if(id==='audio'){pref.sound=!pref.sound;write(PKEY,pref);render();return}
-  if(id==='settings'||id==='pause'||id==='history'||id==='result'){openModal(id);return}
+  if(id==='home'){leaveTable();return}
+  if(id==='settings'||id==='pause'){settingsTab=0;openModal(id);return}
+  if(id.startsWith('settingsTab')){settingsTab=n;showPanel();return}
+  if(id==='unseen'||id==='history'||id==='result'||id==='stats'||id==='review'||id==='inspectWait'){openModal(id);return}
+  if(id==='practice'||id==='book'||id==='daily'){Lessons.open(id);return}
+  if(id.startsWith('ls')){Lessons.handle(id);return}
+  if(id.startsWith('train')){Lessons.goal(n);return}
+  if(id==='resumePractice'&&practiceSave){g=practiceSave;launch();return}
+  if(id==='retry'&&g.practice){beginPractice(g.practice.id,g.practice.level);return}
   if(id==='guide'||id==='learn'||id==='readClassic'||id==='readComp'){
     const m=id==='readClassic'?false:id==='readComp'?true:inGame?isMcr():pref.mode==='mcr';
     openGuide(m?'mcr':'classic',id==='learn'?'How to play':m?'All 81':'Hands');
@@ -90,35 +114,37 @@ function handle(id){
   if(id.startsWith('study')){openGuide('mcr',McrCatalog[n-1].category,n);return}
   if(id.startsWith('tab')){tab=activeTabs()[n];showPanel();return}
   if(id==='new'){
-    config={mode:pref.mode,difficulty:pref.difficulty,length:pref.length,minimum:pref.minimum,mcrMin:pref.mcrMin,hkMin:pref.hkMin};
+    config={mode:pref.mode,difficulty:pref.difficulty,length:pref.length,minimum:pref.minimum,mcrMin:pref.mcrMin,hkMin:pref.hkMin,master:pref.master};
     openModal('setup');return;
   }
-  if(id==='deal'){
-    Object.assign(pref,config);write(PKEY,pref);g=Game.deal(config);inGame=true;sound('deal');advance();return;
-  }
+  if(id==='deal'){newTable();return}
+  if(id==='confirmDeal'){confirmDeal();return}
   if(id==='resume'){launch();return}
+  if(id==='lastHand'&&g?.end){launch();if(Review.available(g))openModal('review');return}
+  if(!inGame)return;
   if(id==='again'||id==='next'){
     g=Game.deal(g.config,id==='next'?g:null);sound('deal');advance();return;
   }
-  if(!inGame)return;
+  if(id==='restore'){restoreResult();return}
+  if(id.startsWith('rv')){Review.handle(id,g);return}
   if(id.startsWith('player')){focusSeat=n;openModal('inspect');return}
-  if(id==='hint'&&Game.waiting(g)&&!g.end){suggestion=recommend();openModal('hint');return}
-  if(id==='follow'){modal=previous='';handle(suggestion.action);return}
-  if(id.startsWith('pick')){choose(n);return}
-  if(g.phase==='call'&&Game.waiting(g)){
-    if(id==='pass'||id.startsWith('call')){Game.resolve(g,n);advance()}
-  }else if(g.phase==='move'&&g.turn===0){
-    if(id==='discard'&&selected>=0)Game.discard(g,selected);
-    else if(id==='win'&&Game.canWin(g))Game.win(g);
-    else if(id.startsWith('kong'))Game.kong(g,n);
-    else return;
-    advance();
+  if(id==='hint'&&Game.waiting(g)&&!g.end){refreshHint();return}
+  if(id==='compare'){routeList=Coach.routes(g,0,styleName());routeIndex=0;openModal('compare');return}
+  if(id.startsWith('route')){routeIndex=n;showPanel();return}
+  if(id==='chooseRoute'){
+    selected=g.players[0].hand.lastIndexOf(routeList[routeIndex].tile);
+    menuStack.length=0;modal='';render();return;
   }
+  if(id==='follow'){tableAction(suggestion.action,true);return}
+  if(id==='playSelected'){tableAction('discard');return}
+  if(id==='acceptCall'){tableAction(previewChoice.action,true);return}
+  if(id.startsWith('pick')){choose(n);return}
+  tableAction(id);
 }
 document.addEventListener('click',e=>{
   const btn=e.target.closest('button[data-do]');
   if(!btn||btn.disabled||(!overlay.hidden&&!overlay.contains(btn)))return;
-  if(btn.dataset.do!=='audio')sound();
+  if(!btn.dataset.do.startsWith('pick'))sound();
   handle(btn.dataset.do);
 });
 document.addEventListener('visibilitychange',schedule);

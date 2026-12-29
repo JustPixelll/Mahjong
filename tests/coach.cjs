@@ -72,4 +72,14 @@ g=table([0,0,0,0,8,8,12,12,23,23,27,27,31,15]);
 const kong={type:'concealed',tile:0};
 assert.equal(Coach.kong(g,0,[kong]),-1);
 assert.match(Coach.previewCall(g,0,kong),/Ends Seven Pairs/);
+g=table(paired.concat(30));
+g.wall.length=0;
+assert.match(Coach.discard(g,0).reason,/No draws/);
+assert.deepEqual(Coach.discard(g,0).waits,[]);
+assert.deepEqual(Coach.routes(g,0),[]);
+const mixed=Strategy.routes([11,12,13,22,23,24,32,31],[
+  {type:'kong',tiles:[0,0,0,0],concealed:true},{type:'kong',tiles:[10,10,10,10],concealed:false}],
+  {mode:'mcr',minimum:8,remaining:50}).find(o=>o.id===57);
+assert.equal(mixed.value,6);
+assert.equal(mixed.name,'One Concealed & One Melded Kong');
 console.log('Coach routes, styles, risk, adaptive play, call previews and hidden-tile isolation passed.');

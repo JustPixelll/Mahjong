@@ -23,7 +23,10 @@ function intro(m){
     lesson('Kong','Four identical tiles count as one set. Claim a discard with three in hand, declare four concealed tiles on your draw, or add a fourth tile to an exposed pung. You get a replacement draw. Another player may win on an added tile.',[[24,24,24,24]])+
     lesson('Claim or pass','Win takes priority over pung or kong, then chow. The closest winner in turn order takes the discard. Pass to keep your hand flexible.'+(m?'':' After passing a win, draw before claiming another discard of that same tile to win.'))+
     lesson('Win the hand',m?'Tap Win when the button appears. Competition normally requires eight points before flowers. Try a Mixed Straight, with 1–2–3, 4–5–6 and 7–8–9 in three different suits. That earns eight on its own.':'Tap Win when the button appears. At 0 fan any complete hand wins. At 3, try All Pungs or a Half Flush. Flowers and how you go out can add fan.',m?McrCatalog[38].example:undefined)+
-    lesson('Read the table','The middle number is how many live draws remain. Tap it for play history. Tap a player or their discards to see their public tiles. The gold border marks the most recent discard. Your wind and points appear beside your name.')+
+    lesson('Read the table','The middle number counts remaining draws. Tap it for play history and unseen copies. Tap a player to check their public tiles. An arrow marks the latest discard. Your wind and points sit beside your name.')+
+    lesson('Tile aids','Turn aids on or off under Pause → Tile aids. A diamond marks matches. Dots below tiles mark pairs and pungs, a line marks a run and ! warns of higher estimated risk. Overlapping groups are possibilities. Each tile can only belong to one set.')+
+    lesson('Try a different plan','Use Hint → Compare during a discard decision. A line marks tiles to keep. The raised tile is the suggested discard. Select it to return to the table, then confirm or choose another tile. After the hand, Review lets you try another move without changing your score.')+
+    lesson('Practice a pattern','Choose Practice on the home screen for a prepared Competition hand. Hints focus on the target. Opponents can still interrupt your plan. Only regular Competition wins earn medals.')+
     lesson('Flowers and seasons','Eight bonus tiles bring the set to 144. They go aside automatically and are replaced. '+(m?'The entire wall is live. Draw replacements from the back.':'A 16-tile reserve at the back supplies replacements.')+' If nobody wins on the last tile or discard, the hand is drawn.',[[34,35,36,37],[38,39,40,41]]);
 }
 function compScoring(){
@@ -80,6 +83,7 @@ function scoredExample(o){
     <p>${o.description}</p>
     <div class="groups">${line}${ctx.flowers.length?`<span class="set">${strip(ctx.flowers)}</span>`:''}</div>
     <p class="sampleNote">${o.note}</p>
+    ${!inGame?act('train'+o.id,icon('aim')+'Practice this hand','trainNow'):''}
     <details><summary>Example score <b>${s.fan} pts</b></summary>
     <p>${context}</p><p>${declared.length?declared.join(' · '):'No declared sets'}</p><div class="lines">${more}</div>
     ${ctx.flowers.length?`<p>${s.qualifying} points before flowers</p>`:''}</details></article>`;
@@ -114,6 +118,7 @@ function inspect(){
   const row=(label,content)=>`<div class="detail"><h3>${label}</h3>${content||'<span>None yet</span>'}</div>`;
   return `${head(names[focusSeat]+' · '+wind(focusSeat)+' · '+p.points+' pts')}
     <div class="scroll details">
+    ${focusSeat?row('Play style','<span>'+(g.config.master?'Master · ':'')+Coach.profile(g,focusSeat).name+'</span>'):''}
     ${reveal?row('Hand',groups([p.hand])):''}
     ${row('Declared sets',p.melds.length?p.melds.map(m=>`<div class="mark"><span class="groups"><span class="set">${concealedTiles(m,focusSeat)}</span></span><small>${m.concealed?'Concealed ':''}${capital(m.type)}</small></div>`).join(''):'')}
     ${row('Flowers & seasons',p.flowers.length?groups([p.flowers]):'')}
@@ -121,7 +126,7 @@ function inspect(){
     </div><footer>${names.map((n,i)=>act('player'+i,n,i===focusSeat?'primary':'secondary')).join('')}</footer>`;
 }
 function historyView(){
-  return `${head('Play history')}<div class="scroll history"><p>${roundLabel()} &nbsp; · &nbsp; ${Game.left(g)} tiles left &nbsp; · &nbsp; Newest first</p>
+  return `<header><h2>Play history</h2>${pref.counts?act('unseen',icon('tile')+'Unseen copies','secondary'):''}${act('close',icon('close'),'round-btn','Close')}</header><div class="scroll history"><p>${roundLabel()} &nbsp; · &nbsp; ${Game.left(g)} tiles left &nbsp; · &nbsp; Newest first</p>
   ${g.log.slice().reverse().map(e=>`<div>${e.tile!=null?tile(e.tile):''}<span><b>${names[e.who]}</b> ${e.what} ${e.tile!=null?Tiles.name(e.tile):''}</span></div>`).join('')}
   <div>${names[g.dealer]} started as East.</div></div>`;
 }
@@ -136,17 +141,22 @@ function mentioned(reason){
 }
 function recommend(){
   const p=g.players[0], context=Game.context(g,0);
+  const target=g.practice&&Training.suggest(g);
+  if(target){
+    if(target.action==='discard')selected=target.index;
+    return target;
+  }
   if(g.phase==='call'){
-    const o=g.offer, r=Strategy.claim(p.hand,p.melds,context,o.choices);
+    const o=g.offer, r=Coach.claim(g,0,o.choices,styleName());
     const c=r.choice, reason=o.short?shortText(o.short)+' '+r.reason:r.reason;
     return {action:c?'call'+o.choices.indexOf(c):'pass',title:c?(c.type==='win'?'Win · '+scoreText(c.score):'Call '+c.type):'Pass',
       reason,pattern:isMcr()?(c&&c.score?c.score.items[0].id:mentioned(r.reason)):0,tiles:c&&c.tiles?c.tiles:[o.tile]};
   }
   if(Game.canWin(g))return {action:'win',title:'Win · '+scoreText(g.score),reason:isMcr()?'Finish with '+(g.score.items.find(a=>a.id!==81)||g.score.items[0]).name+'. Each player pays you '+(g.score.fan+8)+' points for this self-draw.':'You drew the winning tile, so every opponent pays double.',pattern:isMcr()?(g.score.items.find(a=>a.id!==81)||g.score.items[0]).id:0,tiles:[g.drawn]};
-  const r=Strategy.discard(p.hand,p.melds,context);
-  const k=Game.kongs(g), idx=isMcr()?Strategy.kong(p.hand,p.melds,context,k):k.findIndex(({tile:t,type})=>type==='added'||(t>=27&&r.distance>0));
-  if(idx>=0 && (isMcr()||r.distance>0)){
-    return {action:'kong'+idx,title:'Declare a kong',reason:'This locks in a matching set and gives you a replacement draw. Keep the rest of your hand flexible.',tiles:Array(4).fill(k[idx].tile)};
+  const r=Coach.discard(g,0,styleName());
+  const k=Game.kongs(g), idx=k.length?Coach.kong(g,0,k,styleName()):-1;
+  if(idx>=0){
+    return {action:'kong'+idx,title:'Declare a kong',reason:Coach.previewCall(g,0,k[idx],styleName()),tiles:Array(4).fill(k[idx].tile)};
   }
   const i=p.hand.lastIndexOf(r.tile);selected=i;
   return {action:'discard',title:'Discard '+Tiles.name(r.tile),pattern:isMcr()?patternId(r.plan):0,reason:(g.score?shortText(g.score)+' ':'')+r.reason,tiles:[r.tile],result:r};
@@ -159,11 +169,17 @@ function hint(){
   }else if(r&&r.improving.length){
     extra=`<h4>Tiles that improve the shape</h4><div class="improving">${strip(r.improving)}</div>`;
   }
-  return `${head('Recommended play')}<div class="scroll advice">
-    <div class="recommend">${groups([s.tiles])}<div><h3>${s.title}</h3><p>${s.reason}</p></div></div>
+  const ready=r&&r.distance===0&&r.outs>0&&!g.score;
+  const details=ready?((r.onlyClaim?'Claim only':!r.discardOuts?'Self-draw only':'Ready')+' · '+r.outs+' unseen. '+(r.tip||'')):s.reason;
+  const mode=Game.left(g)>0&&!g.practice&&s.action!=='win'&&g.phase==='move';
+  const info=['Favor quick finishes and lower risk.','Balance speed, risk and hand value.','Aim for more valuable patterns.'];
+  return `${head(g.practice?'Practice hint':'Recommended play')}<div class="scroll advice">
+    ${mode?'<div class="styleBar">'+segmented('style',pref.style,[[0,'Safe'],[1,'Balanced'],[2,'Ambitious']])+'<small>'+info[pref.style]+'</small></div>':''}
+    <div class="recommend">${groups([s.tiles])}<div><h3>${s.title}</h3><p>${details}</p></div></div>
     ${extra}
-    <p class="fine">${r?('Unseen tiles can be in the wall or another hand.'+(isMcr()?' Finish estimates exclude flowers.':'')):'Based on your tiles and the public table.'}</p>
-    </div><footer>${s.pattern?act('study'+s.pattern,icon('book')+'Example','secondary'):''}${act('close','Back to table','secondary') }${act('follow',s.action==='discard'?'Discard tile':s.title,'primary')}</footer>`;
+    ${r&&pref.risk&&r.risk?'<p class="alertText">'+r.risk.label+' risk · '+r.risk.reason+'</p>':''}
+    <p class="fine">${r&&!r.finalDiscard?('Unseen tiles can be in the wall or another hand.'+(isMcr()?' Finish estimates exclude flowers.':'')):'Based on your tiles and the public table.'}</p>
+    </div><footer>${s.pattern?act('study'+s.pattern,icon('book')+'Example','secondary'):''}${Game.left(g)>0&&g.phase==='move'&&s.action==='discard'?act('compare',icon('chart')+'Compare','secondary'):act('close','Back','secondary')}${act('follow',s.action==='discard'?'Discard tile':s.title,'primary')}</footer>`;
 }
 function result(){
   const {winner:w,score:s,delta,from,winTile,rob,final}=g.end;
@@ -176,13 +192,23 @@ function result(){
     <div class="scored"><span>${by}</span>${s?tile(winTile):''}<b>${s?(s.limit?'Limit · ':'')+scoreText(s):''}</b></div>
     ${s?`<div class="finished">${groups(s.groups)}</div>
       <p class="breakdown">${rareName(s,winTile)?'<strong>'+rareName(s,winTile)+'</strong><br>':''}${s.items.map(item=>isMcr()?act('study'+item.id,item.name+' +'+item.fan,'scoringLink'):item.name+' ('+item.fan+')').join(isMcr()?' ':' &nbsp; · &nbsp; ')}</p>`:''}
+    ${branchLabel()}
     <div class="standings">${order.map(i=>act('player'+i,`<span>${wind(i)[0]} &nbsp; ${names[i]}</span><b>${g.players[i].points}</b><em>${showNum(delta[i])}</em>`,i===w?'winner':'')).join('')}</div>
-    </div><footer><small>${caption}</small>${act('home','Home','secondary') }${act(final?'again':'next',final?'Play again':'Next hand','primary')}</footer>`;
+    </div><footer>${finishControls(final,caption)}</footer>`;
 }
 function showPanel(){
-  const panels={setup,settings:()=>options(false),pause:()=>options(true),guide,hint,inspect,history:historyView,result};
+  const panels={...Lessons.panels,review:()=>Review.panel(g),stats:statsPanel,compare:comparePanel,inspectWait:waitsPanel,replace:confirmReplace,callPreview:decisionPreview,setup,settings:()=>options(false),pause:()=>options(true),guide,hint,inspect,history:historyView,unseen:unseenPanel,result};
+  stage.inert=true;
   overlay.hidden=false;
   overlay.innerHTML=`<section class="panel ${modal}" role="dialog" aria-modal="true">${panels[modal]()}</section>`;
+  const heading=overlay.querySelector('h2');
+  if(heading){heading.id='panelHeading';overlay.firstElementChild.setAttribute('aria-labelledby',heading.id)}
+  if(modal==='result'&&g.end.winner===0&&g.end.score&&(g.end.score.limit||isMcr()&&g.end.score.fan>=64)){
+    const card=overlay.querySelector('.panel');
+    card.classList.add('rare');
+    card.querySelector('h2').insertAdjacentHTML('beforeend',icon('lotus'));
+    if(pref.motion)card.insertAdjacentHTML('beforeend','<div class="spark" aria-hidden="true">'+Array.from({length:14},(_,i)=>'<i style="left:'+(6+6.6*i)+'%;animation-delay:'+(i%5*.08)+'s"></i>').join('')+'</div>');
+  }
   if(modal==='guide'){
     const active=overlay.querySelector('nav .current');
     if(active)active.scrollIntoView({block:'nearest'});

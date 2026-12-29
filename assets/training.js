@@ -207,6 +207,7 @@
     }
     if(Game.canWin(g)&&has(g.score,id))return {...title,action:'win',title:'Win · '+g.score.fan+' pts',
       reason:'Your hand scores '+goal+'. Claim the win.',tiles:[g.drawn]};
+    if(!Game.left(g))return null;
     const k=Game.kongs(g).findIndex(a=>a.tile===kong);
     if(k!==-1&&(id!==46||!extras.length))return {...title,action:'kong'+k,title:'Declare a kong',tiles:Array(4).fill(kong),
       reason:id===46?'Your hand is waiting. The replacement draw can complete it.':'Declare the four matching tiles to work toward '+goal+'.'};

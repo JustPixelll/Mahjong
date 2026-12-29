@@ -774,7 +774,11 @@
         if(!item)return;
         detail='';
       }
-      const entry=mcr?McrCatalog[item.id-1]:Rules.catalog.find(x=>x.id===item.id);
+      let entry=mcr?McrCatalog[item.id-1]:Rules.catalog.find(x=>x.id===item.id);
+      if(mcr&&item.id===57&&item.fan===6){
+        entry={...entry,name:item.name,fan:6};
+        detail='Keep one kong concealed and the other exposed.';
+      }
       if(!entry)return;
       const scarcity=missing.reduce((v,t)=>v+1/live[t],0);
       const points=mcr?entry.fan:3*entry.fan;

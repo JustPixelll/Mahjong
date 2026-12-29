@@ -17,11 +17,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
  await tap('deal');
  await p.evaluate(()=>{g.players[0].hand=[1,1,2,2,3,3,4,4,5,5,6,6,7,30];g.drawn=30;g.score=null;render()});
  await tap('hint');await shot('hint11');assert.match(await p.locator('.advice').innerText(),/Seven Shifted Pairs/);
- await tap('study6');await shot('shift11'); await tap('close');await tap('follow');
+ await tap('compare');assert.equal(await p.locator('.needRow .piece').count(),1);
+ await tap('close');await tap('study6');await shot('shift11'); await tap('close');await tap('follow');
  assert(!await p.evaluate(()=>g.players[0].hand.includes(30)));
  await p.reload();await tap('resume');assert.equal(await p.evaluate(()=>g.config.mode),'mcr');
  await tap('pause');await tap('home');await tap('new');await tap('set-mode-0');assert.equal(await p.evaluate(()=>config.minimum),3);
- await tap('deal');assert.equal(await p.evaluate(()=>g.config.mode),'classic');await tap('hint');await tap('close');
+ await tap('deal');await tap('confirmDeal');assert.equal(await p.evaluate(()=>g.config.mode),'classic');await tap('hint');await tap('close');await tap('history');await tap('unseen');
+ assert.equal(await p.locator('.stock b').count(),34);await shot('inventory');await tap('close');await tap('close');
  assert.equal(errors.length,0);console.log('Guide, worked score, both modes, saved preferences, resume and special hint checked.');
  }finally{await b.close()}
 })();
