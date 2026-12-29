@@ -197,7 +197,7 @@
         if(!c.length)continue;
         if(!i){o.choices.push(...c);continue;}
         const p=g.players[i];
-        const a=Strategy.claim(p.hand,p.melds,context(g,i),c,g.config.difficulty).choice;
+        const a=(globalThis.Coach?Coach.botClaim(g,i,c):Strategy.claim(p.hand,p.melds,context(g,i),c,g.config.difficulty)).choice;
         if(a && (!o.bot || priority(a)>priority(o.bot.choice)))o.bot={i,choice:a};
       }
     }
@@ -254,14 +254,14 @@
     const p=g.players[g.turn],level=g.config.difficulty;
     const ks=kongs(g);
     if(ks.length){
-      const idx=mcr(g)?Strategy.kong(p.hand,p.melds,context(g,g.turn),ks):ks.findIndex(({tile:t,type})=>{
+      const idx=globalThis.Coach?Coach.botKong(g,g.turn,ks):mcr(g)?Strategy.kong(p.hand,p.melds,context(g,g.turn),ks):ks.findIndex(({tile:t,type})=>{
         if(type==='added'||t>=27)return true;
         const hand=p.hand.filter(x=>x!==t);
         return Strategy.distance(hand,p.melds.concat({type:'kong',tiles:[t,t,t,t],concealed:true}))<=Strategy.distance(p.hand,p.melds);
       });
       if(idx>=0)return kong(g,idx);
     }
-    const pick=Strategy.discard(p.hand,p.melds,context(g,g.turn),level);
+    const pick=globalThis.Coach?Coach.botDiscard(g,g.turn):Strategy.discard(p.hand,p.melds,context(g,g.turn),level);
     const idx=p.hand.lastIndexOf(pick.tile);
     discard(g,idx<0?p.hand.length-1:idx);
   }
