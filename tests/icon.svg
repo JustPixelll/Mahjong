@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="jade" cx=".35" cy=".2" r=".87">
+      <stop stop-color="#13635a"/>
+      <stop offset=".69" stop-color="#093e39"/>
+      <stop offset="1" stop-color="#042e2c"/>
+    </radialGradient>
+    <linearGradient id="gold" x2=".28" y2="1">
+      <stop stop-color="#ffe2a0"/>
+      <stop offset=".5" stop-color="#d8ae5b"/>
+      <stop offset="1" stop-color="#b18841"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".38" y2="1">
+      <stop stop-color="#fffff8"/>
+      <stop offset="1" stop-color="#f8eaca"/>
+    </linearGradient>
+    <linearGradient id="bone">
+      <stop stop-color="#ceae77"/>
+      <stop offset=".15" stop-color="#fff5c8"/>
+      <stop offset=".78" stop-color="#d4b87b"/>
+      <stop offset="1" stop-color="#a48954"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#005645"/>
+      <stop offset=".13" stop-color="#13a889"/>
+      <stop offset=".78" stop-color="#04785d"/>
+      <stop offset="1" stop-color="#07382f"/>
+    </linearGradient>
+    <filter id="shadow" x="-.5" y="-.5" width="2" height="2">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#jade)" rx="104"/>
+  <g fill="none" stroke="url(#gold)">
+    <rect x="17" y="17" width="478" height="478" rx="89" stroke-width="4"/>
+    <rect x="28" y="28" width="456" height="456" rx="78" stroke-width="2"/>
+  </g>
+  <g transform="translate(256 256) rotate(-12)">
+    <rect x="-119" y="-141" width="252" height="345" rx="33" fill="#001b15" opacity=".8" filter="url(#shadow)"/>
+    <rect x="-126" y="-135" width="252" height="322" rx="26" fill="url(#edge)" stroke="#032f26" stroke-width="3"/>
+    <rect x="-126" y="-159" width="252" height="322" rx="26" fill="url(#bone)"/>
+    <rect x="-126" y="-185" width="252" height="322" rx="26" fill="url(#face)"/>
+    <rect x="-123" y="-182" width="246" height="316" rx="24" fill="none" stroke="#fffdee" stroke-width="5"/>
+    <g transform="translate(-124 -191) scale(2.48)">
+      <g transform="translate(0 -11)">
+        <text lang="zh-Hant" x="50" y="112" text-anchor="middle" fill="#c0262e" stroke="#c0262e" stroke-width="1.25" font-size="87" font-family="Noto Serif CJK TC,Noto Serif TC,Songti TC,Noto Serif CJK SC,serif" font-weight="900">中</text>
+      </g>
+    </g>
+  </g>
+</svg>

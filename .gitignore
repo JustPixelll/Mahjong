@@ -1,0 +1,13 @@
+.tools/
+.codex/
+library-read-*/
+*.p12
+*.jks
+*.apk
+*.keystore
+*.dat
+*.idsig
+node_modules/
+__pycache__/
+.local/
+.DS_Store
